@@ -1,0 +1,12 @@
+MoreCrew-with-BepInEx.zip includes an unmodified copy of BepInEx 6.0.0-be.794 (Unity IL2CPP, win-x64).
+
+BepInEx        LGPL-2.1   https://github.com/BepInEx/BepInEx  (commit 54792c7)
+  Download     https://builds.bepinex.dev/projects/bepinex_be
+Il2CppInterop  LGPL-3.0   https://github.com/BepInEx/Il2CppInterop
+UnityDoorstop  LGPL-2.1   https://github.com/NeighTools/UnityDoorstop
+HarmonyX       MIT        https://github.com/BepInEx/HarmonyX
+Cpp2IL         MIT        https://github.com/SamboyCoding/Cpp2IL
+.NET runtime   MIT        https://github.com/dotnet/runtime
+
+The other libraries in BepInEx/core come with BepInEx and keep their own licenses, listed in the projects above.
+The LGPL and GPL texts are in the licenses folder next to this file.
