@@ -8,13 +8,11 @@ namespace MoreCrew;
 public class CrewTicker : MonoBehaviour
 {
     private const float Interval = 0.5f;
-    private const float LoadGraceSeconds = 10f;
 
     private float nextTick;
     private int knownPlayers;
     private float resendPageAt = -1f;
     private int resendsLeft;
-    private float spawnAnywayAt = -1f;
     private bool? lobbyOpen;
 
     public CrewTicker(IntPtr pointer) : base(pointer) { }
@@ -25,12 +23,13 @@ public class CrewTicker : MonoBehaviour
         nextTick = Time.unscaledTime + Interval;
         try
         {
+            Crew.Track();
             Lobby.Refresh();
+            ModCheck.Announce();
             if (Crew.IsServer) HostTick();
             else Forget();
-            if (!Crew.IsBigCrew) return;
-            RefreshRoleNames();
-            SeparateOverlappingCrew();
+            if (Crew.InMenu) RefreshRoleNames();
+            else SeparateOverlappingCrew();
         }
         catch (Exception e)
         {
@@ -42,66 +41,60 @@ public class CrewTicker : MonoBehaviour
     {
         knownPlayers = 0;
         resendsLeft = 0;
-        spawnAnywayAt = -1f;
         lobbyOpen = null;
+        GuestWelcome.Reset();
+        MenuPage.Reset();
         PuzzleSeed.Renew();
     }
 
     private void HostTick()
     {
         int players = Crew.Connections().Count;
-        bool inMenu = FindObjectOfType<MainMenuUIController>() != null;
+        bool joined = players > knownPlayers, left = players < knownPlayers;
+        knownPlayers = players;
 
-        // Someone joined after the first pair: show them the page the host is on. Twice, in case they load slowly.
-        if (players > knownPlayers && players > Crew.VanillaPlayers && inMenu)
+        if (Crew.InMenu)
+        {
+            if (left) MenuPage.ResendRoles();
+            ShowPageToLateJoiners(joined && players > Crew.VanillaPlayers);
+            GuestWelcome.Update();
+        }
+        else
+        {
+            GuestWelcome.Reset();
+            MenuPage.Reset();
+            if (left && Crew.IsBigFlight) RoleLost.Check();
+            ReadyGate.Update();
+        }
+
+        SpawnWhenEveryoneLoaded.Update();
+        UpdateLobbyDoor();
+        PuzzleSeed.HostUpdate();
+    }
+
+    /// <summary>Someone joined after the first pair: show them the page the host is on. Twice, in case they load slowly.</summary>
+    private void ShowPageToLateJoiners(bool joined)
+    {
+        if (joined)
         {
             resendsLeft = 2;
             resendPageAt = Time.unscaledTime + 2f;
         }
-        knownPlayers = players;
-        if (resendsLeft > 0 && Time.unscaledTime >= resendPageAt)
-        {
-            resendsLeft--;
-            resendPageAt = Time.unscaledTime + 3f;
-            if (inMenu) MenuPage.Resend();
-        }
-
-        UpdateLobbyDoor(inMenu);
-        SpawnIfSomeoneLeftWhileLoading(players);
-        ReadyGate.Update();
-        PuzzleSeed.HostUpdate();
+        if (resendsLeft == 0 || Time.unscaledTime < resendPageAt) return;
+        resendsLeft--;
+        resendPageAt = Time.unscaledTime + 3f;
+        MenuPage.Resend();
     }
 
     /// <summary>The game can't add players mid-flight, so close the lobby while flying.</summary>
-    private void UpdateLobbyDoor(bool open)
+    private void UpdateLobbyDoor()
     {
+        bool open = Crew.InMenu;
         if (lobbyOpen == open) return;
         if (!Lobby.IsHost || Lobby.Id is not CSteamID lobby) return;
         if (!SteamMatchmaking.SetLobbyJoinable(lobby, open)) return;
         lobbyOpen = open;
         Plugin.Logger.LogInfo(open ? "Lobby open." : "Lobby closed while flying.");
-    }
-
-    private void SpawnIfSomeoneLeftWhileLoading(int players)
-    {
-        var spawner = SpawnWhenEveryoneLoaded.Waiting;
-        if (spawner == null || players >= SpawnWhenEveryoneLoaded.Expected || players < Crew.VanillaPlayers)
-        {
-            spawnAnywayAt = -1f;
-            return;
-        }
-        if (spawnAnywayAt < 0f)
-        {
-            spawnAnywayAt = Time.unscaledTime + LoadGraceSeconds;
-            return;
-        }
-        if (Time.unscaledTime < spawnAnywayAt) return;
-
-        spawnAnywayAt = -1f;
-        Plugin.Logger.LogInfo("A player left while loading. Starting without them.");
-        var loading = FindObjectOfType<LoadingCanvasHandler>();
-        if (loading != null) loading.RequestDestroyLoadingCanvas();
-        spawner.SpawnPlayers();
     }
 
     /// <summary>
@@ -110,6 +103,7 @@ public class CrewTicker : MonoBehaviour
     /// </summary>
     private static void RefreshRoleNames()
     {
+        if (!Crew.IsBigCrew) return;
         var ui = FindObjectOfType<MainMenuTerminalUIController>();
         if (ui == null) return;
         if (IsStale(ui.pilotButton, ui.pilotPlayerName) || IsStale(ui.towerButton, ui.towerPlayerName)) ui.ApplyRoleSelectionUI();
@@ -121,6 +115,7 @@ public class CrewTicker : MonoBehaviour
     /// <summary>People sharing a role start in the same spot, so they shouldn't block each other's view or push each other.</summary>
     private static void SeparateOverlappingCrew()
     {
+        if (!Crew.IsBigFlight) return;
         var local = Crew.LocalPlayer();
         if (local == null) return;
         var here = local.transform.position;

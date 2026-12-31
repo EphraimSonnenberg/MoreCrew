@@ -18,13 +18,6 @@ internal static class MenuJoinCheck
     }
 }
 
-/// <summary>Someone leaving only sends the others back to the title screen if fewer than two people remain.</summary>
-[HarmonyPatch(typeof(MainMenuUIController), nameof(MainMenuUIController.NotifyPlayerLeft))]
-internal static class MenuPlayerLeft
-{
-    private static bool Prefix() => Crew.Count < Crew.VanillaPlayers;
-}
-
 [HarmonyPatch(typeof(StartGameButtonHandler), nameof(StartGameButtonHandler.UpdateStartButton))]
 internal static class StartButton
 {
@@ -33,6 +26,13 @@ internal static class StartButton
         if (Crew.IsServer && Crew.Connections().Count > Crew.VanillaPlayers && __instance.startButton != null)
             __instance.startButton.gameObject.SetActive(true);
     }
+}
+
+[HarmonyPatch(typeof(MainMenuTerminalUIController), nameof(MainMenuTerminalUIController.OnClickStartButton))]
+internal static class StartFlight
+{
+    /// <summary>Everyone needs the real player count before the flight loads.</summary>
+    private static void Prefix() => GuestWelcome.ReportRealCount();
 }
 
 /// <summary>Several people may share a role, as long as a seat is left so both roles can be filled.</summary>
@@ -77,14 +77,28 @@ internal static class RoleNames
     private static bool Prefix(MainMenuTerminalUIController __instance)
     {
         var manager = Crew.Manager;
-        if (manager == null || Crew.Connections().Count <= Crew.VanillaPlayers) return true;
+        if (manager == null) return true;
         var pilots = Crew.WithRole(manager, Crew.Pilot);
         var towers = Crew.WithRole(manager, Crew.Tower);
-        __instance.ClientUpdatePlayerNames(Label(__instance, pilots), Label(__instance, towers), FirstId(pilots), FirstId(towers));
+        bool shared = pilots.Count > 1 || towers.Count > 1; // can also be true for the last two of a bigger group
+        if (!shared && Crew.Connections().Count <= Crew.VanillaPlayers) return true;
+        string pilotNames = Label(__instance, pilots), towerNames = Label(__instance, towers);
+
+        // A guest's game highlights a role only if the one id it gets is its own, so guests each get their own message.
+        var guests = ModCheck.Guests();
+        SendOnly.To(__instance, Crew.Connections().Where(c => guests.All(g => g.ClientId != c.ClientId)), () =>
+            __instance.ClientUpdatePlayerNames(pilotNames, towerNames, IdFor(pilots, null), IdFor(towers, null)));
+        foreach (var guest in guests)
+            SendOnly.To(__instance, new[] { guest }, () =>
+                __instance.ClientUpdatePlayerNames(pilotNames, towerNames, IdFor(pilots, guest), IdFor(towers, guest)));
         return false;
     }
 
-    private static int FirstId(List<NetworkConnection> conns) => conns.Count == 0 ? -1 : conns[0].ClientId;
+    private static int IdFor(List<NetworkConnection> conns, NetworkConnection receiver)
+    {
+        if (conns.Count == 0) return -1;
+        return receiver != null && conns.Any(c => c.ClientId == receiver.ClientId) ? receiver.ClientId : conns[0].ClientId;
+    }
 
     private static string Label(MainMenuTerminalUIController ui, List<NetworkConnection> conns)
     {
@@ -130,6 +144,9 @@ internal static class MenuPage
 
     public static void Remember(Action<MainMenuTerminalUIController> page) => show = page;
 
+    /// <summary>The menu starts from its first page again after a flight.</summary>
+    public static void Reset() => show = null;
+
     public static void Resend()
     {
         var ui = UnityEngine.Object.FindObjectOfType<MainMenuTerminalUIController>();
@@ -137,12 +154,22 @@ internal static class MenuPage
         show?.Invoke(ui);
         ui.ServerOnRolesChanged();
     }
+
+    public static void ResendRoles()
+    {
+        var ui = UnityEngine.Object.FindObjectOfType<MainMenuTerminalUIController>();
+        if (ui != null && ui.IsSpawned) ui.ServerOnRolesChanged();
+    }
 }
 
 [HarmonyPatch(typeof(MainMenuTerminalUIController), nameof(MainMenuTerminalUIController.ClientShowRoleSelectionPanel))]
 internal static class PageRoles
 {
-    private static void Postfix() => MenuPage.Remember(ui => ui.ClientShowRoleSelectionPanel());
+    private static void Postfix()
+    {
+        MenuPage.Remember(ui => ui.ClientShowRoleSelectionPanel());
+        GuestWelcome.SendRolesAgain();
+    }
 }
 
 [HarmonyPatch(typeof(MainMenuTerminalUIController), nameof(MainMenuTerminalUIController.ClientShowLevelSelectorPanel))]

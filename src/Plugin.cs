@@ -12,7 +12,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "ephraimsonnenberg.morecrew";
     public const string Name = "MoreCrew";
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
 
     internal static ManualLogSource Logger;
     internal static ConfigEntry<int> MaxPlayers;

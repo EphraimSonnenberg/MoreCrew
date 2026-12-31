@@ -4,7 +4,11 @@ Play **Don't Panic! It is Just Turbulence** with more than two people. Friend lo
 
 **[Download the latest version](https://github.com/EphraimSonnenberg/MoreCrew/releases/latest)**
 
-> **Everyone in the lobby needs the mod**, not just the host.
+> **For the best experience, everyone should install the mod.** Only the host needs it, and friends can join with the normal game, but these only work for players who have it:
+>
+> - Pilots get the same puzzles, so you can split them up.
+> - When one pilot solves a puzzle, it's done for the other pilots too.
+> - Pilots in the same seat don't block each other's view or push each other.
 
 ## Install
 
@@ -24,11 +28,24 @@ Already using BepInEx 6 (IL2CPP)? Get `MoreCrew.zip` instead and extract it into
 Invite friends from the game's menu as usual. Once two people are in, more can keep joining until you start the flight.
 
 - **Roles:** any number of people can pick the same role, but at least one Pilot and one Tower are always needed.
-- **Puzzles:** pilots get the same set of puzzles, so split them up. When one pilot solves a puzzle, it's done for every pilot.
+- **Puzzles:** pilots with the mod get the same set of puzzles, so split them up. When one pilot solves a puzzle, it's done for all of them.
 - **Mistakes** count for the whole crew.
+- **Voice chat** works as usual: everyone hears everyone.
+- **Leaving:** the rest of you keep playing. If the last pilot or the last tower player leaves mid-flight, you go back to the menu.
 - **Joining mid-flight** isn't possible. The lobby closes when you take off and reopens in the menu.
 
 With exactly two players, flights play like the normal game. Random matchmaking always stays at two players.
+
+## Friends without the mod
+
+They can join, pick a shared role and fly, but they miss out on the things listed at the top. The host can't change that, because it happens inside their own game:
+
+- As pilots, they get their own random puzzles. A puzzle someone else solves counts for the crew, but isn't finished on their screen.
+- Pilots in the same seat may block their view or push them.
+
+If you can't get everyone to install it, start with the pilots. Tower players miss the least.
+
+If a friend has version 1.0.0, ask them to update.
 
 ## Settings
 
@@ -44,7 +61,7 @@ After the first launch, edit `BepInEx/config/ephraimsonnenberg.morecrew.cfg` in 
 - You can't see a crewmate's half-finished puzzle, and the codes or symbols on theirs may differ from yours. When talking to the tower, say whose puzzle it is.
 - Each pilot has their own hijacker, blackout and missile warning. For missiles, only one pilot's result decides the flight.
 - Scores from flights with three or more players aren't sent to the online leaderboards.
-- Version 1.0.0 was tested in the real game with simulated extra players, not yet with a full lobby of real people. Please [report problems](https://github.com/EphraimSonnenberg/MoreCrew/issues) and attach `BepInEx/LogOutput.log`.
+- Version 1.1.0 was tested in the real game with simulated extra players, not yet with a full lobby of real people. Please [report problems](https://github.com/EphraimSonnenberg/MoreCrew/issues) and attach `BepInEx/LogOutput.log`.
 - Game updates can break mods. If the game misbehaves after an update, check here for a new version.
 
 ## Uninstall

@@ -1,7 +1,11 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using FishNet;
 using FishNet.Connection;
-using UnityEngine;
+using HarmonyLib;
+using Object = UnityEngine.Object;
 
 namespace MoreCrew;
 
@@ -17,17 +21,35 @@ internal static class Crew
 
     public static PlayerManager Manager => PlayerManager.Instance;
 
-    /// <summary>Synced player count. Works on the host and on clients.</summary>
+    /// <summary>
+    /// Player count. The host knows it first-hand. Others use the synced number, which the host sets to two for a moment when
+    /// a guest arrives (see <see cref="GuestWelcome"/>).
+    /// </summary>
     public static int Count
     {
         get
         {
             var manager = Manager;
-            return manager == null ? 0 : manager.GetPlayersCount();
+            if (manager == null) return 0;
+            return IsServer && manager.players != null ? manager.players.Count : manager.GetPlayersCount();
         }
     }
 
     public static bool IsBigCrew => Count > VanillaPlayers;
+
+    public static bool InMenu { get; private set; }
+
+    private static bool startedBig;
+
+    /// <summary>True for the whole flight if it had more than two players at any point, even if some have left since.</summary>
+    public static bool IsBigFlight => startedBig || IsBigCrew;
+
+    /// <summary>Called on a timer.</summary>
+    public static void Track()
+    {
+        InMenu = Object.FindObjectOfType<MainMenuUIController>() != null;
+        startedBig = !InMenu && IsBigFlight;
+    }
 
     public static bool IsServer => InstanceFinder.IsServer;
 
@@ -73,4 +95,12 @@ internal static class Crew
         }
         return true;
     }
+}
+
+internal static class Rpc
+{
+    /// <summary>FishNet adds a hash to generated method names, so look them up by the readable part.</summary>
+    public static MethodInfo Find(Type type, string prefix) =>
+        AccessTools.GetDeclaredMethods(type).FirstOrDefault(m => m.Name.StartsWith(prefix, StringComparison.Ordinal))
+        ?? throw new MissingMethodException(type.Name, prefix);
 }
